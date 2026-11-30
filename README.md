@@ -536,19 +536,30 @@ Déployer ou mettre à jour les deux listes blanches (fichiers montés seuls) :
 `profiles.yaml` généré) : 24 h au premier ban, 72 h au deuxième, 7 jours ensuite.
 CrowdSec garde l'historique des décisions environ 7 jours. Avant, c'était 4 h fixes,
 et les mêmes scanners revenaient toute la journée. Même règle après un `git pull` :
-recréer crowdsec. Le mode `live` du bouncer est gardé exprès : un nouveau ban
-s'applique tout de suite, au prix de 30 à 50 ms sur la première requête d'un visiteur.
+recréer crowdsec.
 
-**Délai d'application d'un ban** (`defaultDecisionSeconds: 5` dans
-`traefik_dynamic.yml`) : en mode `live`, le bouncer garde en cache le verdict
-« IP propre ». Par défaut, il le garde 60 s : un robot banni pendant une rafale
-était encore servi jusqu'à une minute (constaté : 40 IP sur une nuit, jusqu'à
-300 requêtes chacune après leur ban). À 5 s, ça coûte une requête locale à
-CrowdSec par IP toutes les 5 s. `traefik_dynamic.yml` n'est pas versionné (il
-contient la clé) : ajouter la ligne à la main sous `crowdsecMode: live`. Traefik
-relit le fichier tout seul (`watch: true`), sans redémarrage. Éditer avec `nano`
-(qui réécrit le même fichier) : le fichier est monté seul, un éditeur qui le
-remplace n'est pas vu par le conteneur.
+**Mode du bouncer : `stream`** (`crowdsecMode: stream` et
+`updateIntervalSeconds: 10` dans `traefik_dynamic.yml`, depuis le 2026-11-30).
+Le plugin recharge la liste des bans toutes les 10 s et décide sur place : un
+ban s'applique en 10 s au plus, et aucune requête n'attend CrowdSec.
+
+Pourquoi plus `live` : en `live`, le bouncer interroge CrowdSec pour chaque IP
+et garde le verdict « IP propre » en cache (`defaultDecisionSeconds`, 60 s par
+défaut). Deux problèmes constatés en prod :
+- un oubli de `defaultDecisionSeconds` (fichier non versionné, voir plus bas)
+  laissait un robot banni servi pendant 60 s (prodbill, 29/11 : ~7 000
+  requêtes après le ban) ;
+- pendant une rafale de robots, chaque requête attendait la réponse de
+  CrowdSec : des 403 à 3-4 s (prodbill, 26/11).
+
+`traefik_dynamic.yml` n'est pas versionné (il contient la clé) : **chaque
+serveur doit être modifié à la main**, un `git pull` ne suffit pas. Remplacer
+la ligne `crowdsecMode: live` (et `defaultDecisionSeconds` s'il existe) par les
+deux lignes ci-dessus. Traefik relit le fichier tout seul (`watch: true`), sans
+redémarrage. Éditer avec `nano` (qui réécrit le même fichier) : le fichier est
+monté seul, un éditeur qui le remplace n'est pas vu par le conteneur.
+Vérifier : dans les logs de crowdsec, les appels du plugin deviennent
+`GET /v1/decisions/stream` (toutes les 10 s) au lieu de `GET /v1/decisions?…`.
 
 ---
 
