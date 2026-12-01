@@ -539,9 +539,12 @@ et les mêmes scanners revenaient toute la journée. Même règle après un `git
 recréer crowdsec.
 
 **Mode du bouncer : `stream`** (`crowdsecMode: stream` et
-`updateIntervalSeconds: 10` dans `traefik_dynamic.yml`, depuis le 2026-11-30).
-Le plugin recharge la liste des bans toutes les 10 s et décide sur place : un
-ban s'applique en 10 s au plus, et aucune requête n'attend CrowdSec.
+`updateIntervalSeconds: 1` dans `traefik_dynamic.yml`, depuis le 2026-12-01).
+Le plugin demande chaque seconde à CrowdSec les bans ajoutés ou levés et décide
+sur place : un ban s'applique en 1 s au plus, et aucune requête n'attend
+CrowdSec. Coût : un appel de quelques ms par seconde, négligeable. Mesuré sur
+prodbill la nuit du 30/11 avec 10 s : bans appliqués en 0,2 à 9 s, aucune IP
+bannie servie au-delà de 10 s.
 
 Pourquoi plus `live` : en `live`, le bouncer interroge CrowdSec pour chaque IP
 et garde le verdict « IP propre » en cache (`defaultDecisionSeconds`, 60 s par
@@ -558,8 +561,11 @@ la ligne `crowdsecMode: live` (et `defaultDecisionSeconds` s'il existe) par les
 deux lignes ci-dessus. Traefik relit le fichier tout seul (`watch: true`), sans
 redémarrage. Éditer avec `nano` (qui réécrit le même fichier) : le fichier est
 monté seul, un éditeur qui le remplace n'est pas vu par le conteneur.
-Vérifier : dans les logs de crowdsec, les appels du plugin deviennent
-`GET /v1/decisions/stream` (toutes les 10 s) au lieu de `GET /v1/decisions?…`.
+Vérifier sur le serveur : `docker compose logs --tail 20 crowdsec` montre
+`GET /v1/decisions/stream` chaque seconde au lieu de `GET /v1/decisions?…`.
+Ces lignes (statut 200) ne sont **pas** envoyées à la supervision : l'agent
+(dépôt stack-service, `hote/conf.d/`) les jette, elles noieraient les vrais
+logs CrowdSec. Un échec (statut ≠ 200) y arrive bien.
 
 ---
 

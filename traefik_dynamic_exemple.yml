@@ -6,7 +6,7 @@ http:
           enabled: true
           logLevel: INFO
           crowdsecMode: stream
-          updateIntervalSeconds: 10                   # stream : liste des bans rechargee toutes les 10 s, decision prise sur place (aucun appel au LAPI par requete)
+          updateIntervalSeconds: 1                    # stream : bans ajoutes/leves recuperes chaque seconde, decision prise sur place (aucun appel au LAPI par requete)
           crowdsecLapiKey: "YOUR_GENERATED_BOUNCER_API_KEY_FROM_CROWDSEC"
           crowdsecLapiHost: "crowdsec:8080"           # port LAPI par défaut
           crowdsecAppsecEnabled: false                 # true si tu actives AppSec
